@@ -2,906 +2,498 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>발로란트 스타일 사격장</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>네온 대시 (Neon Dash)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body {
             margin: 0;
             overflow: hidden;
-            background-color: #000;
+            background-color: #0f0f13; /* 어두운 배경 */
+            touch-action: none; /* 모바일에서 스크롤 방지 */
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            user-select: none;
         }
-
-        #game-container {
-            position: relative;
+        #gameCanvas {
+            display: block;
             width: 100vw;
             height: 100vh;
         }
-
-        /* UI 레이어 */
-        #ui-layer {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-
-        /* 크로스헤어 (조준선) */
-        .crosshair {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-        .crosshair-center {
-            width: 4px;
-            height: 4px;
-            background-color: #00FFCC; /* 발로란트 민트색 느낌 */
-        }
-        .crosshair-line {
-            position: absolute;
-            background-color: #00FFCC;
-        }
-        .crosshair-top { width: 2px; height: 10px; top: -14px; }
-        .crosshair-bottom { width: 2px; height: 10px; bottom: -14px; }
-        .crosshair-left { width: 10px; height: 2px; left: -14px; }
-        .crosshair-right { width: 10px; height: 2px; right: -14px; }
-
-        /* 상태창 (HUD) */
-        .hud-bottom {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            padding: 30px;
-            color: white;
-            text-shadow: 1px 1px 2px black;
-        }
-
-        .health-shield {
-            display: flex;
-            flex-direction: column;
-            font-size: 24px;
-            font-weight: 900;
-            font-style: italic;
-        }
-        .health { color: #fff; }
-        .shield { color: #00FFCC; margin-bottom: 5px; }
-
-        .ammo {
-            font-size: 40px;
-            font-weight: 900;
-            font-style: italic;
+        /* 네온 텍스트 효과 */
+        .neon-text {
             color: #fff;
-            display: flex;
-            align-items: baseline;
+            text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 20px #0ff, 0 0 40px #0ff, 0 0 80px #0ff;
         }
-        .ammo-max {
-            font-size: 20px;
-            color: #aaa;
-            margin-left: 5px;
-        }
-
-        /* 스킬 아이콘 */
-        .abilities {
-            display: flex;
-            gap: 15px;
-            position: absolute;
-            bottom: 30px;
-            left: 50%;
-            transform: translateX(-50%);
-        }
-        .ability {
-            width: 50px;
-            height: 50px;
-            background: rgba(0, 0, 0, 0.5);
-            border: 2px solid #555;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-weight: bold;
-            color: white;
-            position: relative;
-            clip-path: polygon(10% 0, 90% 0, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0 90%, 0 10%);
-        }
-        .ability.ready {
-            border-color: #00FFCC;
-            background: rgba(0, 255, 204, 0.2);
-        }
-        .ability .key {
-            position: absolute;
-            top: 2px;
-            left: 5px;
-            font-size: 12px;
-            color: #ccc;
-        }
-        .cooldown-overlay {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 100%;
-            height: 0%;
-            background: rgba(255, 0, 0, 0.5);
-            transition: height 0.1s linear;
-        }
-
-        /* 킬 로그 / 스코어 */
-        .top-hud {
-            display: flex;
-            justify-content: space-between;
-            padding: 20px;
-            color: white;
-            font-size: 20px;
-            font-weight: bold;
-        }
-        .score-board {
-            background: rgba(0,0,0,0.5);
-            padding: 10px 20px;
-            border-top: 3px solid #FA4454; /* 발로란트 레드 */
-        }
-
-        /* 시작 / 일시정지 화면 */
-        #blocker {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.8);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            color: white;
-            z-index: 100;
-        }
-        #instructions {
-            text-align: center;
-        }
-        h1 {
-            color: #FA4454;
-            font-style: italic;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            font-size: 48px;
-            margin-bottom: 10px;
-        }
-        p {
-            font-size: 18px;
-            line-height: 1.6;
-            color: #ddd;
-        }
-        .highlight { color: #00FFCC; font-weight: bold; }
-        .click-to-play {
-            margin-top: 30px;
-            padding: 15px 30px;
-            background-color: #FA4454;
-            color: white;
-            border: none;
-            font-size: 20px;
-            font-weight: bold;
-            cursor: pointer;
-            transition: background 0.2s;
-            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-        }
-        .click-to-play:hover { background-color: #d13643; }
-
-        /* 피격 효과 */
-        #damage-overlay {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            box-shadow: inset 0 0 0 0px rgba(250, 68, 84, 0);
-            pointer-events: none;
-            transition: box-shadow 0.2s;
+        .neon-text-pink {
+            color: #fff;
+            text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 20px #f0f, 0 0 40px #f0f, 0 0 80px #f0f;
         }
     </style>
-    <!-- Three.js 라이브러리 로드 -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
-<body>
+<body class="relative flex items-center justify-center h-screen w-screen bg-gray-900">
 
-<div id="game-container">
-    <div id="ui-layer">
-        <div class="top-hud">
-            <div></div> <!-- 왼쪽 여백 -->
-            <div class="score-board">처치: <span id="score">0</span></div>
+    <!-- 캔버스 (게임 화면) -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- UI 오버레이 -->
+    <div id="uiOverlay" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none transition-opacity duration-300">
+        
+        <!-- 시작 화면 -->
+        <div id="startScreen" class="text-center pointer-events-auto">
+            <h1 class="text-5xl md:text-7xl font-bold mb-4 neon-text">NEON DASH</h1>
+            <p class="text-gray-300 mb-8 text-lg md:text-xl">스페이스바 또는 화면을 터치하여 점프하세요!</p>
+            <button id="startBtn" class="px-8 py-3 bg-cyan-500 hover:bg-cyan-400 text-white font-bold rounded-full text-xl shadow-[0_0_15px_rgba(0,255,255,0.6)] transition-all transform hover:scale-105 active:scale-95">
+                게임 시작
+            </button>
         </div>
 
-        <div class="crosshair">
-            <div class="crosshair-center"></div>
-            <div class="crosshair-line crosshair-top"></div>
-            <div class="crosshair-line crosshair-bottom"></div>
-            <div class="crosshair-line crosshair-left"></div>
-            <div class="crosshair-line crosshair-right"></div>
-        </div>
-
-        <div class="abilities">
-            <div class="ability ready" id="ability-q">
-                <span class="key">Q</span>
-                연막
-                <div class="cooldown-overlay" id="cd-q"></div>
-            </div>
-            <div class="ability ready" id="ability-e">
-                <span class="key">E</span>
-                대시
-                <div class="cooldown-overlay" id="cd-e"></div>
-            </div>
-        </div>
-
-        <div class="hud-bottom">
-            <div class="health-shield">
-                <span class="shield">100</span>
-                <span class="health">100</span>
-            </div>
-            <div class="ammo">
-                <span id="current-ammo">25</span><span class="ammo-max">/ 75</span>
-            </div>
+        <!-- 게임 오버 화면 (초기에는 숨김) -->
+        <div id="gameOverScreen" class="text-center pointer-events-auto hidden">
+            <h1 class="text-5xl md:text-7xl font-bold mb-2 neon-text-pink">GAME OVER</h1>
+            <p class="text-white text-2xl mb-2">SCORE: <span id="finalScore" class="font-bold text-cyan-400">0</span></p>
+            <p class="text-gray-400 mb-8">다시 도전하시겠습니까?</p>
+            <button id="restartBtn" class="px-8 py-3 bg-pink-500 hover:bg-pink-400 text-white font-bold rounded-full text-xl shadow-[0_0_15px_rgba(255,0,255,0.6)] transition-all transform hover:scale-105 active:scale-95">
+                다시 시작
+            </button>
         </div>
     </div>
-    <div id="damage-overlay"></div>
-</div>
 
-<div id="blocker">
-    <div id="instructions">
-        <h1>PROJECT: AIM</h1>
-        <p>
-            <span class="highlight">WASD</span> : 이동<br>
-            <span class="highlight">마우스</span> : 시점 변환 & 사격 (좌클릭)<br>
-            <span class="highlight">스페이스바</span> : 점프<br>
-            <span class="highlight">R</span> : 재장전<br>
-            <span class="highlight">Q</span> : 연막탄 (쿨타임 5초)<br>
-            <span class="highlight">E</span> : 대시 (쿨타임 3초)<br>
-        </p>
-        <button class="click-to-play">화면을 클릭하여 전투 시작</button>
+    <!-- 현재 점수 표시 -->
+    <div id="scoreDisplay" class="absolute top-6 right-6 text-white text-2xl font-bold hidden font-mono tracking-wider shadow-black drop-shadow-md">
+        0%
     </div>
-</div>
 
-<script>
-    // --- 게임 상태 변수 ---
-    let camera, scene, renderer;
-    let yawObject, pitchObject; // 1인칭 시점 구현용 객체
-    let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
-    let canJump = false;
-    
-    let velocity = new THREE.Vector3();
-    let direction = new THREE.Vector3();
-    let score = 0;
-    
-    let isGameRunning = false;
-    let lastTime = performance.now();
-
-    const objects = []; // 충돌 가능한 벽들
-    const bots = [];    // 적 (봇) 배열
-    const bullets = []; // 총알 궤적 배열
-
-    // 무기 및 상태
-    let ammo = 25;
-    const maxAmmo = 25;
-    let isReloading = false;
-    let weaponMesh;
-    
-    // 스킬 쿨타임
-    let qCooldown = 0;
-    let eCooldown = 0;
-
-    // 초기화 및 게임 루프 시작
-    window.onload = function() {
-        init();
-        animate();
-    };
-
-    function init() {
-        const container = document.getElementById('game-container');
-
-        // 1. 씬 생성
-        scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x87CEEB); // 하늘색
-        scene.fog = new THREE.Fog(0x87CEEB, 20, 100);
-
-        // 2. 조명 설정 (야외 느낌)
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
-        scene.add(ambientLight);
-
-        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-        dirLight.position.set(20, 50, -20);
-        dirLight.castShadow = true;
-        dirLight.shadow.camera.top = 50;
-        dirLight.shadow.camera.bottom = -50;
-        dirLight.shadow.camera.left = -50;
-        dirLight.shadow.camera.right = 50;
-        dirLight.shadow.mapSize.width = 2048;
-        dirLight.shadow.mapSize.height = 2048;
-        scene.add(dirLight);
-
-        // 3. 카메라 및 1인칭 컨트롤러 설정
-        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
         
-        pitchObject = new THREE.Object3D();
-        pitchObject.add(camera);
-        
-        yawObject = new THREE.Object3D();
-        yawObject.position.y = 1.6; // 플레이어 눈높이
-        yawObject.add(pitchObject);
-        scene.add(yawObject);
+        // UI 엘리먼트
+        const uiOverlay = document.getElementById('uiOverlay');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const finalScoreLabel = document.getElementById('finalScore');
 
-        // 무기 모델 생성 (카메라에 부착하여 항상 시야에 보이게 함)
-        createWeapon();
+        // 게임 상태 변수
+        let gameState = 'START'; // 'START', 'PLAYING', 'GAMEOVER'
+        let animationId;
+        let groundY;
+        let gameSpeed = 8;
+        let score = 0;
+        let distance = 0;
+        let frameCount = 0;
 
-        // 4. 맵 생성 (바닥 및 벽)
-        createMap();
-
-        // 5. 렌더러 설정
-        renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        container.appendChild(renderer.domElement);
-
-        // 6. 이벤트 리스너 설정
-        setupEventListeners();
-
-        // 7. 초기 봇 생성
-        for(let i=0; i<5; i++) {
-            spawnBot();
-        }
-    }
-
-    function createWeapon() {
-        const weaponGroup = new THREE.Group();
-        
-        // 총열
-        const barrelGeo = new THREE.BoxGeometry(0.1, 0.1, 0.6);
-        const barrelMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
-        const barrel = new THREE.Mesh(barrelGeo, barrelMat);
-        barrel.position.set(0, 0, -0.3);
-        barrel.castShadow = true;
-        
-        // 조준경 부분 (포인트)
-        const sightGeo = new THREE.BoxGeometry(0.05, 0.05, 0.1);
-        const sightMat = new THREE.MeshStandardMaterial({ color: 0xFA4454 });
-        const sight = new THREE.Mesh(sightGeo, sightMat);
-        sight.position.set(0, 0.075, -0.1);
-
-        weaponGroup.add(barrel);
-        weaponGroup.add(sight);
-        
-        // 화면 우측 하단에 위치하도록 설정
-        weaponGroup.position.set(0.3, -0.25, -0.5);
-        
-        // 애니메이션을 위해 전역 변수 할당
-        weaponMesh = weaponGroup;
-        pitchObject.add(weaponMesh);
-    }
-
-    function createMap() {
-        // 바닥
-        const floorGeo = new THREE.PlaneGeometry(100, 100);
-        const floorMat = new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.8 });
-        const floor = new THREE.Mesh(floorGeo, floorMat);
-        floor.rotation.x = -Math.PI / 2;
-        floor.receiveShadow = true;
-        scene.add(floor);
-
-        // 바닥 그리드 (훈련장 느낌)
-        const grid = new THREE.GridHelper(100, 100, 0x000000, 0x000000);
-        grid.material.opacity = 0.1;
-        grid.material.transparent = true;
-        grid.position.y = 0.01;
-        scene.add(grid);
-
-        // 벽 생성 함수
-        function addWall(x, z, width, depth, height = 5) {
-            const geo = new THREE.BoxGeometry(width, height, depth);
-            const mat = new THREE.MeshStandardMaterial({ color: 0xeeeeee });
-            const wall = new THREE.Mesh(geo, mat);
-            wall.position.set(x, height/2, z);
-            wall.castShadow = true;
-            wall.receiveShadow = true;
-            scene.add(wall);
-            objects.push(wall);
-        }
-
-        // 테두리 벽
-        addWall(0, -50, 100, 2);
-        addWall(0, 50, 100, 2);
-        addWall(-50, 0, 2, 100);
-        addWall(50, 0, 2, 100);
-
-        // 내부 구조물 (엄폐물)
-        addWall(-10, 5, 2, 10, 3);
-        addWall(10, -5, 10, 2, 3);
-        addWall(0, 15, 5, 5, 2); // 낮은 박스
-        addWall(-20, -15, 4, 4, 4);
-        
-        // 발로란트 느낌의 민트색 포인트 박스
-        const accentGeo = new THREE.BoxGeometry(3, 3, 3);
-        const accentMat = new THREE.MeshStandardMaterial({ color: 0x00FFCC });
-        const accentBox = new THREE.Mesh(accentGeo, accentMat);
-        accentBox.position.set(15, 1.5, 15);
-        accentBox.castShadow = true;
-        accentBox.receiveShadow = true;
-        scene.add(accentBox);
-        objects.push(accentBox);
-    }
-
-    function spawnBot() {
-        const botGroup = new THREE.Group();
-
-        // 몸통
-        const bodyGeo = new THREE.CylinderGeometry(0.5, 0.5, 1.4, 16);
-        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xFA4454 }); // 훈련 봇 빨간색
-        const body = new THREE.Mesh(bodyGeo, bodyMat);
-        body.position.y = 0.7;
-        body.castShadow = true;
-        
-        // 머리 (헤드샷 판정용으로 분리할 수 있으나 여기선 전체를 타겟으로 함)
-        const headGeo = new THREE.SphereGeometry(0.4, 16, 16);
-        const head = new THREE.Mesh(headGeo, bodyMat);
-        head.position.y = 1.8;
-        head.castShadow = true;
-
-        botGroup.add(body);
-        botGroup.add(head);
-
-        // 랜덤 위치 생성 (벽과 겹치지 않게 대략적으로)
-        const x = (Math.random() - 0.5) * 60;
-        const z = (Math.random() - 0.5) * 60 - 10; // 플레이어 앞쪽에 주로 스폰
-        
-        botGroup.position.set(x, 0, z);
-        
-        // 이동 로직을 위한 속성 추가
-        botGroup.userData = {
-            isBot: true,
-            health: 100,
-            moveDir: new THREE.Vector3((Math.random()-0.5), 0, (Math.random()-0.5)).normalize(),
-            speed: Math.random() * 2 + 1,
-            changeDirTimer: 0
+        // 색상 팔레트 (네온)
+        const colors = {
+            player: '#00ffff',
+            playerTrail: 'rgba(0, 255, 255, 0.3)',
+            spike: '#ff00ff',
+            ground: '#ffffff',
+            groundGlow: '#0055ff',
+            bgGrid: 'rgba(255, 255, 255, 0.05)'
         };
 
-        scene.add(botGroup);
-        bots.push(botGroup);
-    }
+        // 플레이어 객체
+        const player = {
+            x: 0,
+            y: 0,
+            size: 40,
+            vy: 0,
+            gravity: 1.2,
+            jumpPower: -18,
+            isGrounded: true,
+            rotation: 0,
+            trail: []
+        };
 
-    function setupEventListeners() {
-        const blocker = document.getElementById('blocker');
-        const instructions = document.getElementById('instructions');
-        const btn = document.querySelector('.click-to-play');
+        // 장애물(가시) 및 파티클 배열
+        let obstacles = [];
+        let particles = [];
 
-        // 마우스 잠금 (Pointer Lock API)
-        btn.addEventListener('click', () => {
-            document.body.requestPointerLock();
-        });
-
-        document.addEventListener('pointerlockchange', () => {
-            if (document.pointerLockElement === document.body) {
-                isGameRunning = true;
-                blocker.style.display = 'none';
-                lastTime = performance.now(); // 시간 초기화 방지
-            } else {
-                isGameRunning = false;
-                blocker.style.display = 'flex';
-            }
-        });
-
-        // 마우스 움직임 (시점 변환)
-        document.addEventListener('mousemove', (event) => {
-            if (isGameRunning) {
-                const movementX = event.movementX || event.mozMovementX || event.webkitMovementX || 0;
-                const movementY = event.movementY || event.mozMovementY || event.webkitMovementY || 0;
-
-                const sensitivity = 0.002; // 마우스 감도
-                yawObject.rotation.y -= movementX * sensitivity;
-                pitchObject.rotation.x -= movementY * sensitivity;
-
-                // 시야각 제한 (위아래로 90도)
-                pitchObject.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitchObject.rotation.x));
-            }
-        });
-
-        // 키보드 입력
-        document.addEventListener('keydown', (event) => {
-            switch (event.code) {
-                case 'KeyW': moveForward = true; break;
-                case 'KeyA': moveLeft = true; break;
-                case 'KeyS': moveBackward = true; break;
-                case 'KeyD': moveRight = true; break;
-                case 'Space': 
-                    if (canJump && isGameRunning) {
-                        velocity.y += 10; // 점프력
-                        canJump = false;
-                    }
-                    break;
-                case 'KeyR': reload(); break;
-                case 'KeyQ': useSmokeAbility(); break;
-                case 'KeyE': useDashAbility(); break;
-            }
-        });
-
-        document.addEventListener('keyup', (event) => {
-            switch (event.code) {
-                case 'KeyW': moveForward = false; break;
-                case 'KeyA': moveLeft = false; break;
-                case 'KeyS': moveBackward = false; break;
-                case 'KeyD': moveRight = false; break;
-            }
-        });
-
-        // 사격
-        document.addEventListener('mousedown', (event) => {
-            if (isGameRunning && event.button === 0) {
-                shoot();
-            }
-        });
-
-        // 화면 리사이즈
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-    }
-
-    function shoot() {
-        if (isReloading || ammo <= 0) return;
-
-        ammo--;
-        updateAmmoUI();
-
-        // 총기 반동 애니메이션 (시각적)
-        weaponMesh.position.z += 0.05;
-        weaponMesh.rotation.x += 0.1;
-        
-        // 반동으로 인한 시점 상승
-        pitchObject.rotation.x += 0.02;
-
-        // 레이캐스트 생성 (화면 중앙에서)
-        const raycaster = new THREE.Raycaster();
-        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-
-        // 봇과 벽 모두 검사
-        const targets = [...bots.map(b => b.children).flat(), ...objects];
-        const intersects = raycaster.intersectObjects(targets, false);
-
-        if (intersects.length > 0) {
-            const hit = intersects[0];
+        // 캔버스 리사이즈 처리
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            groundY = canvas.height * 0.75; // 화면 아래 1/4 지점을 땅으로 설정
             
-            // 시각적 총알 궤적 (트레이서)
-            createTracer(weaponMesh.getWorldPosition(new THREE.Vector3()), hit.point);
-
-            // 맞은 오브젝트의 부모가 봇 그룹인지 확인
-            let hitBot = null;
-            if (hit.object.parent && hit.object.parent.userData.isBot) {
-                hitBot = hit.object.parent;
-            }
-
-            if (hitBot) {
-                // 봇 적중 처리
-                botHit(hitBot);
-            } else {
-                // 벽에 맞은 경우 탄흔 생성
-                createBulletHole(hit.point, hit.face.normal);
-            }
-        } else {
-            // 허공에 쏜 경우 궤적만
-            const endPoint = raycaster.ray.at(100, new THREE.Vector3());
-            createTracer(weaponMesh.getWorldPosition(new THREE.Vector3()), endPoint);
-        }
-    }
-
-    function botHit(bot) {
-        // 즉사 (발로란트 밴달 헤드샷 느낌)
-        scene.remove(bot);
-        const index = bots.indexOf(bot);
-        if (index > -1) bots.splice(index, 1);
-        
-        score++;
-        document.getElementById('score').innerText = score;
-
-        // 적중 UI 피드백 (화면 빨간색 깜빡임 약하게)
-        const overlay = document.getElementById('damage-overlay');
-        overlay.style.boxShadow = 'inset 0 0 0 5px rgba(250, 68, 84, 0.5)';
-        setTimeout(() => overlay.style.boxShadow = 'inset 0 0 0 0px rgba(250, 68, 84, 0)', 100);
-
-        // 새 봇 스폰
-        setTimeout(spawnBot, 1000);
-    }
-
-    function createTracer(start, end) {
-        // 총구 위치 대략적 조정
-        const adjustedStart = start.clone().add(new THREE.Vector3(0, 0.1, -0.3).applyQuaternion(camera.quaternion));
-        
-        const mat = new THREE.LineBasicMaterial({ color: 0xFFDD00, transparent: true, opacity: 0.8 });
-        const points = [adjustedStart, end];
-        const geo = new THREE.BufferGeometry().setFromPoints(points);
-        const line = new THREE.Line(geo, mat);
-        scene.add(line);
-
-        // 프레임 업데이트에서 서서히 사라지도록 bullets 배열에 추가
-        bullets.push({ mesh: line, life: 1.0 });
-    }
-
-    function createBulletHole(position, normal) {
-        const geo = new THREE.CircleGeometry(0.05, 8);
-        const mat = new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.DoubleSide });
-        const hole = new THREE.Mesh(geo, mat);
-        
-        hole.position.copy(position);
-        // 벽에서 살짝 띄워 z-fighting 방지
-        hole.position.add(normal.clone().multiplyScalar(0.01));
-        
-        // 노말 벡터 방향으로 회전
-        const lookAtTarget = new THREE.Vector3().copy(position).add(normal);
-        hole.lookAt(lookAtTarget);
-        
-        scene.add(hole);
-        
-        // 5초 후 탄흔 제거
-        setTimeout(() => {
-            scene.remove(hole);
-        }, 5000);
-    }
-
-    function reload() {
-        if (isReloading || ammo === maxAmmo) return;
-        isReloading = true;
-        document.getElementById('current-ammo').innerText = "재장전";
-        
-        // 재장전 애니메이션 흉내
-        weaponMesh.rotation.x = -Math.PI / 4;
-
-        setTimeout(() => {
-            ammo = maxAmmo;
-            isReloading = false;
-            updateAmmoUI();
-        }, 1500);
-    }
-
-    function updateAmmoUI() {
-        document.getElementById('current-ammo').innerText = ammo;
-    }
-
-    // Q 스킬: 연막탄 (오멘/브림스톤 스타일)
-    function useSmokeAbility() {
-        if (qCooldown > 0) return;
-
-        // 카메라 중앙으로 레이캐스트하여 바닥을 찾음
-        const raycaster = new THREE.Raycaster();
-        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-        const intersects = raycaster.intersectObjects([scene.children[1]], false); // 바닥(index 1)만 대략 검사
-
-        let spawnPoint;
-        if (intersects.length > 0 && intersects[0].distance < 30) {
-            spawnPoint = intersects[0].point;
-        } else {
-            // 허공이면 일정 거리 앞에 생성
-            spawnPoint = raycaster.ray.at(15, new THREE.Vector3());
-            spawnPoint.y = 0; // 바닥 높이로 맞춤
-        }
-
-        // 연막 구체 생성
-        const smokeGeo = new THREE.SphereGeometry(4, 32, 32);
-        const smokeMat = new THREE.MeshBasicMaterial({ 
-            color: 0x333333, 
-            transparent: true, 
-            opacity: 0.8,
-            depthWrite: false // 연막 안에서 다른 오브젝트가 보이도록
-        });
-        const smoke = new THREE.Mesh(smokeGeo, smokeMat);
-        smoke.position.copy(spawnPoint);
-        smoke.position.y = 2; // 구체 중심 올리기
-        scene.add(smoke);
-
-        // 연막 커지는 애니메이션 효과
-        smoke.scale.set(0.1, 0.1, 0.1);
-        const expandInterval = setInterval(() => {
-            if (smoke.scale.x < 1) {
-                smoke.scale.addScalar(0.1);
-            } else {
-                clearInterval(expandInterval);
-            }
-        }, 30);
-
-        // 7초 후 연막 사라짐
-        setTimeout(() => {
-            scene.remove(smoke);
-        }, 7000);
-
-        // 쿨타임 설정
-        qCooldown = 5;
-        const el = document.getElementById('ability-q');
-        const cdOverlay = document.getElementById('cd-q');
-        el.classList.remove('ready');
-        
-        const cdInterval = setInterval(() => {
-            qCooldown -= 0.1;
-            cdOverlay.style.height = `${(qCooldown / 5) * 100}%`;
-            if (qCooldown <= 0) {
-                clearInterval(cdInterval);
-                el.classList.add('ready');
-                cdOverlay.style.height = '0%';
-            }
-        }, 100);
-    }
-
-    // E 스킬: 대시 (제트 스타일)
-    function useDashAbility() {
-        if (eCooldown > 0) return;
-
-        // 카메라가 바라보는 수평 방향(y제외) 계산
-        camera.getWorldDirection(direction);
-        direction.y = 0;
-        direction.normalize();
-
-        // 이동 입력(WASD)이 있으면 그 방향으로, 없으면 앞(카메라) 방향으로 대시
-        let dashDir = new THREE.Vector3();
-        if (moveForward || moveBackward || moveLeft || moveRight) {
-            if (moveForward) dashDir.add(direction);
-            if (moveBackward) dashDir.add(direction.clone().negate());
-            if (moveLeft) dashDir.add(new THREE.Vector3().crossVectors(camera.up, direction));
-            if (moveRight) dashDir.add(new THREE.Vector3().crossVectors(direction, camera.up));
-            dashDir.normalize();
-        } else {
-            dashDir = direction;
-        }
-
-        // 순간적인 속도 부여
-        velocity.x = dashDir.x * 50;
-        velocity.z = dashDir.z * 50;
-
-        // 화면 가장자리 바람 효과 (시각적 피드백)
-        camera.fov = 90; // FOV 일시적 증가로 속도감 표현
-        camera.updateProjectionMatrix();
-        setTimeout(() => {
-            camera.fov = 75;
-            camera.updateProjectionMatrix();
-        }, 200);
-
-        // 쿨타임 설정
-        eCooldown = 3;
-        const el = document.getElementById('ability-e');
-        const cdOverlay = document.getElementById('cd-e');
-        el.classList.remove('ready');
-        
-        const cdInterval = setInterval(() => {
-            eCooldown -= 0.1;
-            cdOverlay.style.height = `${(eCooldown / 3) * 100}%`;
-            if (eCooldown <= 0) {
-                clearInterval(cdInterval);
-                el.classList.add('ready');
-                cdOverlay.style.height = '0%';
-            }
-        }, 100);
-    }
-
-    // 물리적 충돌 검사 (간단한 AABB)
-    function checkCollisions(newPosition) {
-        // 플레이어의 바운딩 박스
-        const playerBox = new THREE.Box3();
-        // 플레이어 크기를 반경 0.5, 높이 2.0으로 가정
-        playerBox.setFromCenterAndSize(
-            new THREE.Vector3(newPosition.x, newPosition.y - 0.6, newPosition.z), 
-            new THREE.Vector3(1, 2, 1)
-        );
-
-        for (let i = 0; i < objects.length; i++) {
-            const wall = objects[i];
-            const wallBox = new THREE.Box3().setFromObject(wall);
-            if (playerBox.intersectsBox(wallBox)) {
-                return true; // 충돌 발생
+            if (gameState === 'START') {
+                player.x = canvas.width * 0.2;
+                player.y = groundY - player.size;
+                drawStartBackground();
             }
         }
-        return false;
-    }
 
-    // 메인 게임 루프
-    function animate() {
-        requestAnimationFrame(animate);
+        window.addEventListener('resize', resizeCanvas);
 
-        const time = performance.now();
-        // delta가 너무 커지는 것(탭 전환 시 등) 방지
-        const delta = Math.min((time - lastTime) / 1000, 0.1);
-
-        if (isGameRunning) {
-            // 1. 무기 원위치 회복 (반동 회복)
-            if (!isReloading) {
-                weaponMesh.position.z = THREE.MathUtils.lerp(weaponMesh.position.z, -0.5, delta * 10);
-                weaponMesh.rotation.x = THREE.MathUtils.lerp(weaponMesh.rotation.x, 0, delta * 10);
+        // 파티클 클래스 (사망 시 폭발 효과)
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.size = Math.random() * 8 + 2;
+                this.vx = (Math.random() - 0.5) * 15;
+                this.vy = (Math.random() - 0.5) * 15;
+                this.color = color;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.02 + 0.02;
             }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= this.decay;
+            }
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+                ctx.restore();
+            }
+        }
 
-            // 2. 플레이어 물리 및 이동
-            // 마찰력 (땅에 있을 때 10.0, 공중에 있을 때 적게)
-            velocity.x -= velocity.x * 10.0 * delta;
-            velocity.z -= velocity.z * 10.0 * delta;
-            velocity.y -= 30.0 * delta; // 중력
+        // 장애물 클래스 (가시)
+        class Obstacle {
+            constructor() {
+                this.width = 40;
+                this.height = 40 + Math.random() * 20; // 높이 약간 랜덤
+                this.x = canvas.width + this.width;
+                this.y = groundY - this.height;
+                this.passed = false;
+            }
+            update() {
+                this.x -= gameSpeed;
+            }
+            draw() {
+                ctx.save();
+                ctx.fillStyle = colors.spike;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = colors.spike;
+                
+                // 삼각형 가시 그리기
+                ctx.beginPath();
+                ctx.moveTo(this.x + this.width / 2, this.y); // 꼭대기
+                ctx.lineTo(this.x + this.width, this.y + this.height); // 우측 하단
+                ctx.lineTo(this.x, this.y + this.height); // 좌측 하단
+                ctx.closePath();
+                ctx.fill();
+                
+                // 테두리
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#fff';
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
 
-            direction.z = Number(moveForward) - Number(moveBackward);
-            direction.x = Number(moveRight) - Number(moveLeft);
-            direction.normalize();
-
-            const speed = 40.0;
-            if (moveForward || moveBackward) velocity.z -= direction.z * speed * delta;
-            if (moveLeft || moveRight) velocity.x -= direction.x * speed * delta;
-
-            // 시선 방향을 기준으로 이동 벡터 계산
-            yawObject.getWorldDirection(direction);
-            direction.y = 0;
-            direction.normalize();
+        // 게임 초기화 (새 게임 시작 시)
+        function initGame() {
+            player.x = canvas.width * 0.2;
+            player.size = Math.min(canvas.width, canvas.height) * 0.05; // 화면 크기에 비례
+            if (player.size > 50) player.size = 50;
+            if (player.size < 30) player.size = 30;
             
-            const right = new THREE.Vector3().crossVectors(direction, camera.up).normalize();
+            player.y = groundY - player.size;
+            player.vy = 0;
+            player.isGrounded = true;
+            player.rotation = 0;
+            player.trail = [];
+            
+            obstacles = [];
+            particles = [];
+            
+            gameSpeed = canvas.width * 0.008; // 화면 너비에 비례한 속도
+            if (gameSpeed < 7) gameSpeed = 7;
+            
+            score = 0;
+            distance = 0;
+            frameCount = 0;
+            
+            gameState = 'PLAYING';
+            
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            uiOverlay.classList.add('pointer-events-none');
+            scoreDisplay.classList.remove('hidden');
+            scoreDisplay.textContent = '0';
+            
+            if (animationId) cancelAnimationFrame(animationId);
+            gameLoop();
+        }
 
-            // 다음 프레임에서의 위치 예측
-            const nextX = yawObject.position.x + (direction.x * -velocity.z + right.x * velocity.x) * delta;
-            const nextZ = yawObject.position.z + (direction.z * -velocity.z + right.z * velocity.x) * delta;
-
-            // X축, Z축을 분리해서 충돌 검사 (벽을 타고 미끄러지도록)
-            if (!checkCollisions(new THREE.Vector3(nextX, yawObject.position.y, yawObject.position.z))) {
-                yawObject.position.x = nextX;
-            } else {
-                velocity.x = 0; // x방향 속도 상실
-            }
-
-            if (!checkCollisions(new THREE.Vector3(yawObject.position.x, yawObject.position.y, nextZ))) {
-                yawObject.position.z = nextZ;
-            } else {
-                velocity.z = 0; // z방향 속도 상실
-            }
-
-            // Y축 점프/낙하 처리
-            yawObject.position.y += velocity.y * delta;
-            if (yawObject.position.y < 1.6) {
-                velocity.y = 0;
-                yawObject.position.y = 1.6;
-                canJump = true;
-            }
-
-            // 3. 봇 이동 처리
-            bots.forEach(bot => {
-                const bData = bot.userData;
-                bData.changeDirTimer -= delta;
+        // 점프 로직
+        function jump() {
+            if (gameState === 'PLAYING' && player.isGrounded) {
+                player.vy = player.jumpPower;
+                player.isGrounded = false;
                 
-                // 주기적으로 방향 변경 (배회)
-                if (bData.changeDirTimer <= 0) {
-                    bData.moveDir.set((Math.random()-0.5), 0, (Math.random()-0.5)).normalize();
-                    bData.changeDirTimer = Math.random() * 2 + 1;
+                // 점프 시 바닥 파티클 약간
+                for(let i=0; i<5; i++){
+                    particles.push(new Particle(player.x + player.size/2, groundY, '#fff'));
                 }
+            } else if (gameState === 'START' || gameState === 'GAMEOVER') {
+                // UI 버튼 대신 캔버스 클릭으로도 시작/재시작 가능하게 하려면 주석 해제
+                // initGame(); 
+            }
+        }
 
-                const nextBotX = bot.position.x + bData.moveDir.x * bData.speed * delta;
-                const nextBotZ = bot.position.z + bData.moveDir.z * bData.speed * delta;
+        // 충돌 체크 (AABB와 삼각형 대략적 충돌)
+        function checkCollision(p, obs) {
+            // 히트박스를 살짝 작게 설정하여 억울한 죽음 방지 (자비로운 판정)
+            const hitboxMargin = p.size * 0.2;
+            
+            const pLeft = p.x + hitboxMargin;
+            const pRight = p.x + p.size - hitboxMargin;
+            const pTop = p.y + hitboxMargin;
+            const pBottom = p.y + p.size - hitboxMargin;
+
+            // 장애물 히트박스 (삼각형이므로 하단 위주로 사각형 판정)
+            const oLeft = obs.x + obs.width * 0.2;
+            const oRight = obs.x + obs.width * 0.8;
+            const oTop = obs.y + obs.height * 0.3;
+            const oBottom = obs.y + obs.height;
+
+            if (pRight > oLeft && pLeft < oRight && pBottom > oTop && pTop < oBottom) {
+                return true;
+            }
+            return false;
+        }
+
+        // 게임 오버 처리
+        function gameOver() {
+            gameState = 'GAMEOVER';
+            
+            // 플레이어 폭발 파티클
+            for (let i = 0; i < 30; i++) {
+                particles.push(new Particle(player.x + player.size/2, player.y + player.size/2, colors.player));
+                particles.push(new Particle(player.x + player.size/2, player.y + player.size/2, '#ffffff'));
+            }
+
+            uiOverlay.classList.remove('pointer-events-none');
+            gameOverScreen.classList.remove('hidden');
+            finalScoreLabel.textContent = Math.floor(score);
+        }
+
+        // 배경 그리드 그리기 (속도감)
+        function drawBackground() {
+            // 배경색 지우기
+            ctx.fillStyle = '#0f0f13';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 움직이는 그리드 (선택 사항)
+            ctx.strokeStyle = colors.bgGrid;
+            ctx.lineWidth = 1;
+            
+            const gridSize = 100;
+            const offsetX = (distance * 0.5) % gridSize; // 패럴랙스 스크롤 (느리게)
+
+            ctx.beginPath();
+            // 수직선
+            for (let x = -offsetX; x < canvas.width; x += gridSize) {
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, groundY);
+            }
+            // 수평선
+            for (let y = groundY; y >= 0; y -= gridSize) {
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+            }
+            ctx.stroke();
+        }
+
+        // 바닥 그리기
+        function drawGround() {
+            ctx.save();
+            ctx.fillStyle = '#1a1a24';
+            ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+            
+            // 바닥 네온 라인
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = colors.groundGlow;
+            ctx.strokeStyle = colors.ground;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            ctx.lineTo(canvas.width, groundY);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 플레이어 그리기
+        function drawPlayer() {
+            if (gameState === 'GAMEOVER') return; // 죽으면 안 그림 (파티클만 보임)
+
+            ctx.save();
+            
+            // 잔상(Trail) 그리기
+            player.trail.forEach((t, index) => {
+                const alpha = (index + 1) / player.trail.length * 0.5;
+                ctx.fillStyle = `rgba(0, 255, 255, ${alpha})`;
                 
-                // 봇이 벽 밖으로 나가지 않게 임의의 제한
-                if (Math.abs(nextBotX) < 45 && Math.abs(nextBotZ) < 45) {
-                    bot.position.x = nextBotX;
-                    bot.position.z = nextBotZ;
-                } else {
-                    bData.moveDir.negate(); // 벽에 닿으면 반환
-                }
+                ctx.translate(t.x + player.size / 2, t.y + player.size / 2);
+                ctx.rotate((t.rotation * Math.PI) / 180);
+                ctx.fillRect(-player.size / 2, -player.size / 2, player.size, player.size);
                 
-                // 플레이어 쪽을 바라보게 함
-                bot.lookAt(yawObject.position.x, bot.position.y, yawObject.position.z);
+                // 리셋
+                ctx.rotate(-(t.rotation * Math.PI) / 180);
+                ctx.translate(-(t.x + player.size / 2), -(t.y + player.size / 2));
             });
 
-            // 4. 총알 궤적 업데이트 및 삭제
-            for (let i = bullets.length - 1; i >= 0; i--) {
-                bullets[i].life -= delta * 5; // 0.2초만에 사라짐
-                bullets[i].mesh.material.opacity = bullets[i].life;
-                if (bullets[i].life <= 0) {
-                    scene.remove(bullets[i].mesh);
-                    bullets.splice(i, 1);
-                }
-            }
+            // 본체 그리기
+            ctx.translate(player.x + player.size / 2, player.y + player.size / 2);
+            ctx.rotate((player.rotation * Math.PI) / 180);
+            
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = colors.player;
+            ctx.fillStyle = colors.player;
+            
+            // 큐브 테두리
+            ctx.fillRect(-player.size / 2, -player.size / 2, player.size, player.size);
+            
+            // 큐브 내부 (디테일)
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(-player.size / 4, -player.size / 4, player.size / 2, player.size / 2);
+
+            ctx.restore();
         }
 
-        renderer.render(scene, camera);
-        lastTime = time;
-    }
-</script>
+        // 시작 대기 화면 렌더링
+        function drawStartBackground() {
+            drawBackground();
+            drawGround();
+            player.y = groundY - player.size; // 바닥에 안착
+            drawPlayer();
+        }
+
+        // 메인 게임 루프
+        function gameLoop() {
+            if (gameState !== 'START') {
+                animationId = requestAnimationFrame(gameLoop);
+            }
+
+            if (gameState === 'PLAYING') {
+                // 물리 및 로직 업데이트
+                distance += gameSpeed;
+                frameCount++;
+                
+                // 점수 증가
+                score += gameSpeed * 0.01;
+                scoreDisplay.textContent = Math.floor(score);
+
+                // 속도 점진적 증가 (난이도)
+                if (frameCount % 600 === 0) { // 약 10초마다
+                    gameSpeed += 0.5;
+                }
+
+                // 플레이어 중력 및 이동 적용
+                player.vy += player.gravity;
+                player.y += player.vy;
+
+                // 공중에 있을 때 회전
+                if (!player.isGrounded) {
+                    player.rotation += gameSpeed * 1.2;
+                }
+
+                // 바닥 충돌
+                if (player.y + player.size >= groundY) {
+                    player.y = groundY - player.size;
+                    player.vy = 0;
+                    player.isGrounded = true;
+                    
+                    // 회전 각도 90도 단위로 스냅 (착지 시 정렬)
+                    const rem = player.rotation % 90;
+                    if (rem > 45) player.rotation += (90 - rem);
+                    else player.rotation -= rem;
+                }
+
+                // 잔상(Trail) 저장
+                player.trail.push({ x: player.x, y: player.y, rotation: player.rotation });
+                if (player.trail.length > 10) {
+                    player.trail.shift();
+                }
+
+                // 장애물 생성 (랜덤 간격)
+                // 장애물 생성 확률을 속도에 맞춰 조금씩 조절
+                let spawnChance = 0.015 + (gameSpeed * 0.001);
+                // 최소 간격 보장 (너무 겹쳐 나오지 않게)
+                let canSpawn = true;
+                if(obstacles.length > 0) {
+                    const lastObs = obstacles[obstacles.length - 1];
+                    if (canvas.width - lastObs.x < player.size * 5) {
+                        canSpawn = false; // 마지막 장애물이 너무 가까우면 안 나옴
+                    }
+                }
+
+                if (canSpawn && Math.random() < spawnChance) {
+                    obstacles.push(new Obstacle());
+                    // 가끔 2단 가시 만들기 (더블 스파이크)
+                    if (Math.random() < 0.2) {
+                        setTimeout(() => {
+                            if(gameState === 'PLAYING') obstacles.push(new Obstacle());
+                        }, 150); // 약간의 딜레이 후 두 번째 가시 생성
+                    }
+                }
+
+                // 장애물 업데이트 및 화면 밖 제거
+                for (let i = obstacles.length - 1; i >= 0; i--) {
+                    obstacles[i].update();
+                    
+                    // 충돌 체크
+                    if (checkCollision(player, obstacles[i])) {
+                        gameOver();
+                    }
+
+                    if (obstacles[i].x + obstacles[i].width < 0) {
+                        obstacles.splice(i, 1);
+                    }
+                }
+            } // end of PLAYING logic
+
+            // 렌더링 (그리기)
+            drawBackground();
+            
+            // 파티클 업데이트 및 그리기 (게임 오버 시에도 계속 재생되도록)
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].alpha <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // 장애물 그리기
+            obstacles.forEach(obs => obs.draw());
+            
+            drawGround();
+            drawPlayer();
+        }
+
+        // 이벤트 리스너 등록
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                e.preventDefault(); // 스크롤 방지
+                if(gameState === 'PLAYING') jump();
+            }
+        });
+
+        // 캔버스 터치/클릭
+        canvas.addEventListener('mousedown', () => {
+            if(gameState === 'PLAYING') jump();
+        });
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault(); // 기본 터치 동작(더블탭 확대 등) 방지
+            if(gameState === 'PLAYING') jump();
+        }, {passive: false});
+
+        // 버튼 클릭
+        startBtn.addEventListener('click', initGame);
+        restartBtn.addEventListener('click', initGame);
+
+        // 초기 설정
+        resizeCanvas();
+
+    </script>
 </body>
 </html>
